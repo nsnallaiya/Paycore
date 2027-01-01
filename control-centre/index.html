@@ -23,6 +23,13 @@
       <button id="loginButton" class="btn primary" type="submit" style="width:100%">Sign in</button>
     </form>
     <button id="resetButton" class="btn" type="button" style="width:100%;margin-top:9px">Forgot password?</button>
+    <form id="newPasswordForm" style="display:none;margin-top:14px">
+      <label for="newPassword">Create a new password</label>
+      <input id="newPassword" type="password" minlength="8" autocomplete="new-password" required style="display:block;width:100%;margin:7px 0 14px;padding:12px;border-radius:8px;border:1px solid #26364e;background:#0b1220;color:#e8eef8">
+      <label for="confirmPassword">Confirm new password</label>
+      <input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required style="display:block;width:100%;margin:7px 0 14px;padding:12px;border-radius:8px;border:1px solid #26364e;background:#0b1220;color:#e8eef8">
+      <button class="btn primary" type="submit" style="width:100%">Save password</button>
+    </form>
     <p id="authMessage" role="status" style="color:#f4c56a;font-size:13px;min-height:20px"></p>
     <p style="color:#9aabc2;font-size:11px">Access is restricted to the configured owner account. Never share your password.</p>
   </div>
@@ -68,6 +75,35 @@ const app = document.getElementById("appShell");
 const message = document.getElementById("authMessage");
 const form = document.getElementById("loginForm");
 const button = document.getElementById("loginButton");
+const newPasswordForm = document.getElementById("newPasswordForm");
+
+function showPasswordSetup() {
+  form.style.display = "none";
+  document.getElementById("resetButton").style.display = "none";
+  newPasswordForm.style.display = "block";
+  message.textContent = "Set a password for your PayCore owner account.";
+}
+
+newPasswordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const password = document.getElementById("newPassword").value;
+  const confirm = document.getElementById("confirmPassword").value;
+  if (password.length < 8) {
+    message.textContent = "Use at least 8 characters.";
+    return;
+  }
+  if (password !== confirm) {
+    message.textContent = "The passwords do not match.";
+    return;
+  }
+  const { data, error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+  message.textContent = "Password saved successfully.";
+  showApp(data.user ? { user: data.user } : null);
+});
 
 function showApp(session) {
   const email = (session?.user?.email || "").toLowerCase();
@@ -130,6 +166,12 @@ document.getElementById("resetButton").addEventListener("click", async () => {
 
 const { data: { session } } = await supabase.auth.getSession();
 showApp(session);
-supabase.auth.onAuthStateChange((_event, session) => showApp(session));
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY" || event === "USER_UPDATED" && location.hash.includes("type=recovery")) {
+    showPasswordSetup();
+    return;
+  }
+  showApp(session);
+});
 </script>
 </body></html>
