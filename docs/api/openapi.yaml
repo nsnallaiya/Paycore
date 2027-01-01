@@ -1,0 +1,342 @@
+openapi: 3.1.0
+info:
+  title: PayCore API
+  version: 0.1.0
+  description: Proposed v1 API contract baseline. Draft; subject to engineering review.
+servers:
+  - url: https://api.example.invalid/api/v1
+    description: Placeholder only; replace per environment.
+security:
+  - bearerAuth: []
+tags:
+  - name: Employees
+  - name: Payroll
+  - name: Migrations
+  - name: Intelligence
+paths:
+  /employees:
+    get:
+      tags: [Employees]
+      summary: Search employee master records
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - name: legalEntityId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Employee page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Employees]
+      summary: Create person and employment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEmployeeRequest' }
+      responses:
+        '201':
+          description: Employee created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /employees/{employeeId}:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Employees]
+      summary: Read employee master record
+      responses:
+        '200':
+          description: Employee
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Employees]
+      summary: Update permitted employee fields
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                preferredName: { type: [string, 'null'], maxLength: 120 }
+      responses:
+        '200':
+          description: Updated employee
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmployeeResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /payroll/runs:
+    post:
+      tags: [Payroll]
+      summary: Create a payroll run in draft state
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [payrollPeriodId, runType, rulePackVersionId]
+              properties:
+                payrollPeriodId: { type: string, format: uuid }
+                runType: { type: string, enum: [regular, off_cycle, retro, simulation] }
+                rulePackVersionId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Draft run created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRunResponse' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /payroll/runs/{runId}:
+    get:
+      tags: [Payroll]
+      summary: Get payroll run state and summary
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Payroll run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRunResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /payroll/runs/{runId}/calculate:
+    post:
+      tags: [Payroll]
+      summary: Start or resume partitioned payroll calculation
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Calculation accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationAccepted' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /migrations:
+    post:
+      tags: [Migrations]
+      summary: Create a migration job from an uploaded object reference
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sourceSystem, sourceFormat, fileObjectRef]
+              properties:
+                sourceSystem: { type: string, maxLength: 80 }
+                sourceFormat: { type: string, enum: [csv, xlsx, json, xml, ndjson, fixed_width, zip] }
+                fileObjectRef: { type: string, minLength: 1, maxLength: 512 }
+                targetSchemaVersion: { type: string, default: paycore.canonical.v1 }
+      responses:
+        '202':
+          description: Migration job accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationAccepted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /intelligence/comparisons:
+    post:
+      tags: [Intelligence]
+      summary: Create a source payroll comparison
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [payrollPeriodId, sourceObjectRef, rulePackVersionId]
+              properties:
+                payrollPeriodId: { type: string, format: uuid }
+                sourceObjectRef: { type: string, minLength: 1, maxLength: 512 }
+                rulePackVersionId: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Comparison accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationAccepted' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string, maxLength: 2048 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+  schemas:
+    EmployeePage:
+      type: object
+      required: [data, requestId]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Employee' }
+        nextCursor: { type: [string, 'null'] }
+        requestId: { type: string }
+    EmployeeResponse:
+      type: object
+      required: [data, requestId]
+      properties:
+        data: { $ref: '#/components/schemas/Employee' }
+        requestId: { type: string }
+    Employee:
+      type: object
+      required: [employeeId, employmentId, personNumber, employmentNumber, status]
+      properties:
+        employeeId: { type: string, format: uuid }
+        employmentId: { type: string, format: uuid }
+        personNumber: { type: string }
+        employmentNumber: { type: string }
+        preferredName: { type: [string, 'null'] }
+        status: { type: string }
+    CreateEmployeeRequest:
+      type: object
+      additionalProperties: false
+      required: [person, employment]
+      properties:
+        person:
+          type: object
+          additionalProperties: false
+          required: [personNumber, givenName, familyName]
+          properties:
+            personNumber: { type: string, minLength: 1, maxLength: 80 }
+            givenName: { type: string, minLength: 1, maxLength: 120 }
+            middleName: { type: [string, 'null'], maxLength: 120 }
+            familyName: { type: string, minLength: 1, maxLength: 120 }
+        employment:
+          type: object
+          additionalProperties: false
+          required: [legalEntityId, employmentNumber, hireDate]
+          properties:
+            legalEntityId: { type: string, format: uuid }
+            employmentNumber: { type: string, minLength: 1, maxLength: 80 }
+            hireDate: { type: string, format: date }
+    PayrollRunResponse:
+      type: object
+      required: [data, requestId]
+      properties:
+        data:
+          type: object
+          required: [runId, status]
+          properties:
+            runId: { type: string, format: uuid }
+            status:
+              type: string
+              enum: [draft, staged, calculating, calculated, reconciling, awaiting_approval, approved, finalised, sealed, failed, cancelled]
+            employeeCount: { type: integer, minimum: 0 }
+            completedPartitions: { type: integer, minimum: 0 }
+            totalPartitions: { type: integer, minimum: 0 }
+        requestId: { type: string }
+    OperationAccepted:
+      type: object
+      required: [data, requestId]
+      properties:
+        data:
+          type: object
+          required: [operationId, status]
+          properties:
+            operationId: { type: string, format: uuid }
+            status: { type: string, enum: [accepted, queued, running] }
+            statusUrl: { type: string, format: uri-reference }
+        requestId: { type: string }
+    Error:
+      type: object
+      required: [error, requestId]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  code: { type: string }
+                  message: { type: string }
+        requestId: { type: string }
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: State or idempotency conflict
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
