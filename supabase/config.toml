@@ -1,0 +1,11 @@
+# Supabase CLI project configuration.
+# Link this repository to the Supabase project created by the owner:
+#   supabase link --project-ref <project-ref>
+#
+# Function auth is configured explicitly in each function. Do not disable JWT
+# verification for privileged endpoints.
+
+project_id = "paycore-control-centre"
+
+[functions.health]
+verify_jwt = false
