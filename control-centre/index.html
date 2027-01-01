@@ -11,7 +11,23 @@
 </style>
 </head>
 <body>
-<div class="shell">
+<div id="authGate" style="position:fixed;inset:0;z-index:20;background:#0b1220;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(100%,420px);background:#111c2e;border:1px solid #26364e;border-radius:16px;padding:24px;color:#e8eef8">
+    <div style="font-size:23px;font-weight:800">Pay<span style="color:#65d6c4">Core</span></div>
+    <p style="color:#9aabc2;margin:4px 0 22px">Control Centre · Owner sign in</p>
+    <form id="loginForm">
+      <label for="loginEmail">Owner email</label>
+      <input id="loginEmail" type="email" autocomplete="username" required style="display:block;width:100%;margin:7px 0 14px;padding:12px;border-radius:8px;border:1px solid #26364e;background:#0b1220;color:#e8eef8">
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" required style="display:block;width:100%;margin:7px 0 14px;padding:12px;border-radius:8px;border:1px solid #26364e;background:#0b1220;color:#e8eef8">
+      <button id="loginButton" class="btn primary" type="submit" style="width:100%">Sign in</button>
+    </form>
+    <button id="resetButton" class="btn" type="button" style="width:100%;margin-top:9px">Forgot password?</button>
+    <p id="authMessage" role="status" style="color:#f4c56a;font-size:13px;min-height:20px"></p>
+    <p style="color:#9aabc2;font-size:11px">Access is restricted to the configured owner account. Never share your password.</p>
+  </div>
+</div>
+<div class="shell" id="appShell" style="display:none">
 <aside class="side"><div class="brand">Pay<span>Core</span></div><div class="sub">CONTROL CENTRE · PROJECT WORKSPACE</div><nav class="nav" id="nav">
 <button class="active" data-view="overview">◫ &nbsp;Overview</button><button data-view="tasks">☷ &nbsp;Task Manager</button><button data-view="documents">▤ &nbsp;Documents</button><button data-view="source">⌘ &nbsp;Source Code</button><button data-view="workflow">↗ &nbsp;Workflow</button><button data-view="activity">◷ &nbsp;Activity</button>
 </nav><div class="sidefoot">Project owner<br><strong>Nallaiya Rajkumar S</strong><br><br><span class="pill">Prototype · v0.1</span></div></aside>
@@ -38,5 +54,82 @@ document.getElementById("tasklist").innerHTML=tasks.map(t=>'<div class="task"><s
 const titles={overview:"Project overview",tasks:"Task manager",documents:"Document repository",source:"Source code",workflow:"Workflow",activity:"Activity history"};
 function show(v){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("show",x.id===v));document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===v));document.getElementById("heading").textContent=titles[v]||"PayCore";window.scrollTo(0,0)}
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
+</script>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const SUPABASE_URL = "https://moevjbasetcjkliscczw.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_KZz29oCMbtGHtiV5l4o5YQ_w8JjHuwO";
+const OWNER_EMAIL = "ns.nallaiya@gmail.com";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const gate = document.getElementById("authGate");
+const app = document.getElementById("appShell");
+const message = document.getElementById("authMessage");
+const form = document.getElementById("loginForm");
+const button = document.getElementById("loginButton");
+
+function showApp(session) {
+  const email = (session?.user?.email || "").toLowerCase();
+  if (!session || email !== OWNER_EMAIL) {
+    gate.style.display = "flex";
+    app.style.display = "none";
+    if (session) message.textContent = "This account is not authorised for the PayCore owner workspace.";
+    return;
+  }
+  gate.style.display = "none";
+  app.style.display = "flex";
+  if (!document.getElementById("logoutButton")) {
+    const actions = document.querySelector(".actions");
+    const logout = document.createElement("button");
+    logout.id = "logoutButton";
+    logout.className = "btn";
+    logout.textContent = "Sign out";
+    logout.addEventListener("click", async () => {
+      await supabase.auth.signOut();
+      location.reload();
+    });
+    actions.appendChild(logout);
+  }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  message.textContent = "";
+  button.disabled = true;
+  button.textContent = "Signing in…";
+  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+  const password = document.getElementById("loginPassword").value;
+  if (email !== OWNER_EMAIL) {
+    message.textContent = "This email is not authorised for the owner workspace.";
+    button.disabled = false;
+    button.textContent = "Sign in";
+    return;
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    message.textContent = error.message;
+  } else {
+    showApp(data.session);
+  }
+  button.disabled = false;
+  button.textContent = "Sign in";
+});
+
+document.getElementById("resetButton").addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+  if (email !== OWNER_EMAIL) {
+    message.textContent = "Enter the authorised owner email first.";
+    return;
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: "https://nsnallaiya.github.io/Paycore/"
+  });
+  message.textContent = error ? error.message : "Password reset email sent. Check your inbox.";
+});
+
+const { data: { session } } = await supabase.auth.getSession();
+showApp(session);
+supabase.auth.onAuthStateChange((_event, session) => showApp(session));
 </script>
 </body></html>
