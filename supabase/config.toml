@@ -9,3 +9,6 @@ project_id = "paycore-control-centre"
 
 [functions.health]
 verify_jwt = false
+
+[functions.github-status]
+verify_jwt = true
