@@ -164,14 +164,29 @@ document.getElementById("resetButton").addEventListener("click", async () => {
   message.textContent = error ? error.message : "Password reset email sent. Check your inbox.";
 });
 
-const { data: { session } } = await supabase.auth.getSession();
-showApp(session);
+const recoveryLink = location.hash.includes("type=recovery") || new URLSearchParams(location.search).get("type") === "recovery";
+
+// Register before getSession: the recovery event can be emitted while Supabase
+// processes the email link during client initialisation.
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === "PASSWORD_RECOVERY" || event === "USER_UPDATED" && location.hash.includes("type=recovery")) {
+  if (event === "PASSWORD_RECOVERY") {
+    showPasswordSetup();
+    return;
+  }
+  if (recoveryLink && session) {
     showPasswordSetup();
     return;
   }
   showApp(session);
 });
+
+const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+if (sessionError) {
+  message.textContent = "Could not validate the email link. Request a fresh password reset link.";
+} else if (recoveryLink && session) {
+  showPasswordSetup();
+} else {
+  showApp(session);
+}
 </script>
 </body></html>
