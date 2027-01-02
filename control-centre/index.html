@@ -47,7 +47,7 @@
 <div class="card"><div class="sectionhead"><h2>Connected systems</h2><span class="pill">User connected</span></div><p> <strong>GitHub</strong><br><a class="link" href="https://github.com/nsnallaiya/Paycore" target="_blank" rel="noreferrer">nsnallaiya/Paycore ↗</a></p><p><strong>Linear</strong><br><a class="link" href="https://linear.app" target="_blank" rel="noreferrer">PayCore project workspace ↗</a></p><div class="notice">Connection credentials are never stored in this static dashboard.</div></div></div>
 <div class="section card"><div class="sectionhead"><h2>Next milestones</h2><span class="small muted">Roadmap sequence</span></div><div class="task"><span class="key">PC-003</span><div><strong>Database and API validation</strong><div class="small muted">ERD, SQL and OpenAPI tests</div></div><span class="status active">Current</span></div><div class="task"><span class="key">PC-004</span><div><strong>Canonical data model</strong><div class="small muted">Canonical schema and data dictionary</div></div><span class="status">Next</span></div><div class="task"><span class="key">PC-005</span><div><strong>Payroll rules engine specification</strong><div class="small muted">Rules-as-data and effective dating</div></div><span class="status">Planned</span></div></div>
 </section>
-<section class="view" id="tasks"><div class="notice">Task list below is the initial 17-task register. For authoritative current statuses, open Linear. Live API synchronisation will be added with the backend integration service.</div><div class="card section"><div class="sectionhead"><h2>Delivery roadmap</h2><a class="link" href="https://linear.app" target="_blank" rel="noreferrer">Open Linear ↗</a></div><div id="tasklist"></div></div></section>
+<section class="view" id="tasks"><div class="card"><div class="sectionhead"><h2>Live Linear · PayCore project</h2><button class="btn primary" id="refreshLinear">Refresh Linear</button></div><div class="small muted" id="linearFetchedAt">Not yet synchronised</div><div id="linearStatus" class="notice section">Select Refresh Linear to load current project issues using your signed-in owner session.</div><div id="linearDetails"></div></div><div class="notice section">The register below is the original 17-task baseline. Live Linear data is shown separately above.</div><div class="card section"><div class="sectionhead"><h2>Delivery roadmap</h2><a class="link" href="https://linear.app" target="_blank" rel="noreferrer">Open Linear ↗</a></div><div id="tasklist"></div></div></section>
 <section class="view" id="documents"><div class="card"><h2>Project documentation</h2><p class="muted small">Versioned source documents in GitHub. Draft status is preserved until reviewed and approved.</p><div class="task"><span class="key">DOC-01</span><div><strong>Master Product Requirements & Technical Architecture</strong><div class="small muted">Word and PDF baseline — add to repository when uploaded/committed</div></div><span class="status">Baseline</span></div><div class="task"><span class="key">DOC-02</span><div><strong>Detailed Engineering Blueprint v1.0</strong><div class="small muted">Architecture and delivery blueprint — add to repository when uploaded/committed</div></div><span class="status">Baseline</span></div><div class="task"><span class="key">DOC-03</span><div><strong>Database design specification</strong><div class="small muted">docs/database/database-design.md</div></div><a class="link" href="https://github.com/nsnallaiya/Paycore/blob/main/docs/database/database-design.md" target="_blank">Open ↗</a></div><div class="task"><span class="key">DOC-04</span><div><strong>Logical ERD</strong><div class="small muted">docs/database/entity-relationship-diagram.md</div></div><a class="link" href="https://github.com/nsnallaiya/Paycore/blob/main/docs/database/entity-relationship-diagram.md" target="_blank">Open ↗</a></div><div class="task"><span class="key">DOC-05</span><div><strong>Canonical data dictionary</strong><div class="small muted">docs/data/canonical-data-dictionary.md</div></div><a class="link" href="https://github.com/nsnallaiya/Paycore/blob/main/docs/data/canonical-data-dictionary.md" target="_blank">Open ↗</a></div><div class="task"><span class="key">DOC-06</span><div><strong>OpenAPI contract</strong><div class="small muted">docs/api/openapi.yaml</div></div><a class="link" href="https://github.com/nsnallaiya/Paycore/blob/main/docs/api/openapi.yaml" target="_blank">Open ↗</a></div></div></section>
 <section class="view" id="source"><div class="card"><h2>Source code repository</h2><p><a class="link" href="https://github.com/nsnallaiya/Paycore" target="_blank">GitHub · nsnallaiya/Paycore ↗</a></p><p class="muted small">Repository is the source of truth for code, specifications, architecture decision records and test evidence.</p><div class="row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0"><button class="btn primary" id="refreshGithub">Refresh GitHub status</button><span class="small muted" id="githubFetchedAt">Not yet synchronised</span></div><div id="githubStatus" class="notice">GitHub status will appear here after an authenticated refresh.</div><div id="githubDetails" style="margin-top:14px"></div></div></section>
 <section class="view" id="workflow"><div class="card"><h2>Delivery workflow</h2><p class="muted">Proposed controlled progression</p><div class="task"><span class="key">01</span><div><strong>Ready</strong><div class="small muted">Dependencies satisfied and scope clear</div></div><span class="status">Queue</span></div><div class="task"><span class="key">02</span><div><strong>In progress</strong><div class="small muted">Engineering work and artefacts created</div></div><span class="status active">Working</span></div><div class="task"><span class="key">03</span><div><strong>Review and validation</strong><div class="small muted">Tests, security and acceptance evidence</div></div><span class="status">Gate</span></div><div class="task"><span class="key">04</span><div><strong>Completed</strong><div class="small muted">Reviewer approval recorded in Linear</div></div><span class="status done">Approved</span></div><div class="notice section">Automatic progression is not enabled in this static release. A future backend/agent must check acceptance evidence and approval gates before starting the next task. Payroll, statutory, security and production-release approvals remain human-controlled.</div></div></section>
@@ -146,7 +146,49 @@ function escapeHtml(value) {
 function safeUrl(value) {
   try { const u = new URL(value); return u.protocol === "https:" ? u.href : "#"; } catch { return "#"; }
 }
+
 document.getElementById("refreshGithub")?.addEventListener("click", refreshGithubStatus);
+
+async function refreshLinearStatus() {
+  const panel = document.getElementById("linearStatus");
+  const details = document.getElementById("linearDetails");
+  const stamp = document.getElementById("linearFetchedAt");
+  const refresh = document.getElementById("refreshLinear");
+  if (!panel || !details || !refresh) return;
+  panel.textContent = "Connecting to Linear…";
+  details.innerHTML = "";
+  refresh.disabled = true;
+  try {
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session?.access_token) throw new Error("Your session has expired. Please sign in again.");
+    const response = await fetch(SUPABASE_URL + "/functions/v1/linear-status", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + session.access_token,
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({})
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || ("Linear request failed (" + response.status + ")"));
+    const issues = Array.isArray(result.issues) ? result.issues : [];
+    panel.textContent = "Connected · " + (result.project?.name || "PayCore") + " · " + issues.length + " issues · read-only";
+    details.innerHTML = issues.map(issue => {
+      const state = issue.state?.name || "Unassigned";
+      const priorityNames = {0:"No priority",1:"Urgent",2:"High",3:"Normal",4:"Low"};
+      return '<div class="task"><span class="key">' + escapeHtml(issue.identifier || "") + '</span><div><strong>' + escapeHtml(issue.title || "Untitled issue") + '</strong><div class="small muted">' + escapeHtml(state) + ' · ' + escapeHtml(issue.assignee?.name || "Unassigned") + ' · ' + escapeHtml(priorityNames[issue.priority] || "Priority n/a") + '</div></div><a class="link" href="' + safeUrl(issue.url) + '" target="_blank" rel="noopener">Open ↗</a></div>';
+    }).join("") || '<div class="empty">No issues were returned for the PayCore project.</div>';
+    stamp.textContent = "Fetched " + new Date(result.fetched_at || Date.now()).toLocaleString();
+  } catch (error) {
+    panel.textContent = "Linear connection not available: " + error.message;
+    stamp.textContent = "Refresh to retry";
+  } finally {
+    refresh.disabled = false;
+  }
+}
+document.getElementById("refreshLinear")?.addEventListener("click", refreshLinearStatus);
+
 
 function showApp(session) {
   const email = (session?.user?.email || "").toLowerCase();
